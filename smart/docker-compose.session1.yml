@@ -1,0 +1,11 @@
+# Заняття 1: лише брокер. Для заняття 2 — smart/docker-compose.yml
+# Використання: export COMPOSE_FILE=smart/docker-compose.session1.yml
+name: mmss
+
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:1883:1883"     # лише з цього комп’ютера
+    volumes:
+      - ./broker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
