@@ -1,0 +1,38 @@
+graph LR
+    subgraph sensors["Сенсори"]
+        cam["Камера входу<br/>1280×720, 15 кадр/с"]
+        pass["Лічильник проходів"]
+        pir["Датчик присутності"]
+        co2["Датчик CO₂"]
+    end
+
+    subgraph edge["Периферійний складник"]
+        pipe["Конвеєр відео<br/>декодування → перетворення → кодування"]
+        ai["Модуль підрахунку людей<br/>(модель ONNX)"]
+        pack["Пакувальник HLS"]
+        ebroker["Брокер MQTT периферії"]
+        gw["Шлюз зі стійким буфером"]
+    end
+
+    subgraph server["Серверний складник"]
+        cbroker["Брокер MQTT сервера"]
+        coll["Підписник: перевірка схеми,<br/>дублікати, пропуски"]
+        db[("Сховище телеметрії")]
+        api["API заповненості"]
+        web["Вебпанель / табло / плеєр"]
+    end
+
+    cam --> pipe
+    pipe --> ai
+    pipe --> pack
+    ai -->|"кількість людей"| ebroker
+    pass --> ebroker
+    pir --> ebroker
+    co2 --> ebroker
+    ebroker --> gw
+    gw -->|"QoS 1"| cbroker
+    cbroker --> coll
+    coll --> db
+    db --> api
+    api --> web
+    pack -->|"сегменти HLS"| web

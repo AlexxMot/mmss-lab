@@ -1,0 +1,27 @@
+graph LR
+    subgraph n1["Вузол входу (периферійний пристрій)<br/>одноплатний ПК: 4 ядра ARM, 4 ГБ, SSD 64 ГБ"]
+        d1["Конвеєр відео + модель ONNX<br/>1 потік виведення"]
+        d2["Mosquitto (edge-broker)"]
+        d3["gateway.py + буфер SQLite"]
+        d4["Кільцевий запис відео 24 год"]
+    end
+
+    subgraph n2["Сервер корпусу<br/>8 ядер, 16 ГБ, Docker"]
+        s1["Mosquitto (cloud-broker)"]
+        s2["collector.py + SQLite"]
+        s3["Вебсервер: API, HLS, панель"]
+    end
+
+    subgraph n3["Клієнти"]
+        c1["Браузер адміністратора"]
+        c2["Табло біля входу"]
+        c3["Мобільний застосунок студента"]
+    end
+
+    cam["IP-камера"] -->|"RTSP, Ethernet"| d1
+    sens["Датчики"] -->|"MQTT, Wi‑Fi"| d2
+    d3 -->|"MQTT QoS 1, LAN 1000 кбіт/с виділено"| s1
+    d1 -->|"HLS, LAN"| s3
+    s3 -->|"HTTPS"| c1
+    s3 -->|"HTTPS"| c2
+    s3 -->|"HTTPS"| c3
