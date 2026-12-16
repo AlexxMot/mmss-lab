@@ -1,38 +1,37 @@
 graph LR
     subgraph sensors["Сенсори"]
         cam["Камера входу<br/>1280×720, 15 кадр/с"]
-        pass["Лічильник проходів"]
-        pir["Датчик присутності"]
-        co2["Датчик CO₂"]
+        pass["Лічильник проходів<br/>pass-1"]
+        pir["Датчик присутності<br/>pir-1"]
+        co2["Датчик CO₂<br/>co2-1"]
     end
 
-    subgraph edge["Периферійний складник"]
-        pipe["Конвеєр відео<br/>декодування → перетворення → кодування"]
-        ai["Модуль підрахунку людей<br/>(модель ONNX)"]
-        pack["Пакувальник HLS"]
-        ebroker["Брокер MQTT периферії"]
-        gw["Шлюз зі стійким буфером"]
+    subgraph edge["Периферійний складник (вузол входу)"]
+        dec["Декодування<br/>OpenCV"]
+        tr["Перетворення<br/>1280×720, 15 кадр/с"]
+        ai["Інтелектуальний модуль<br/>SSD-MobileNet v1, ONNX Runtime<br/>pre → infer → post, f_а ≈ 2 Гц"]
+        enc["Кодування H.264"]
+        seg["Сегментування HLS<br/>1000/450/250 кбіт/с, 2 с"]
+        ebroker["edge-broker<br/>Mosquitto"]
+        gw["gateway.py<br/>буфер SQLite, QoS 1"]
     end
 
-    subgraph server["Серверний складник"]
-        cbroker["Брокер MQTT сервера"]
-        coll["Підписник: перевірка схеми,<br/>дублікати, пропуски"]
-        db[("Сховище телеметрії")]
-        api["API заповненості"]
-        web["Вебпанель / табло / плеєр"]
+    subgraph server["Серверний складник (сервер корпусу)"]
+        cbroker["cloud-broker<br/>Mosquitto"]
+        coll["collector.py<br/>схема, дублікати, пропуски"]
+        db[("telemetry.db<br/>SQLite")]
+        web["Вебсервер: HLS, player.html,<br/>панель заповненості"]
     end
 
-    cam --> pipe
-    pipe --> ai
-    pipe --> pack
-    ai -->|"кількість людей"| ebroker
+    cam --> dec --> tr --> ai
+    ai -->|"рамки + кількість"| enc
+    enc --> seg
+    ai -.->|"people (подія)"| ebroker
     pass --> ebroker
     pir --> ebroker
     co2 --> ebroker
-    ebroker --> gw
+    ebroker -->|"k1/lib/+/tele"| gw
     gw -->|"QoS 1"| cbroker
-    cbroker --> coll
-    coll --> db
-    db --> api
-    api --> web
-    pack -->|"сегменти HLS"| web
+    cbroker --> coll --> db
+    db --> web
+    seg -->|"сегменти"| web

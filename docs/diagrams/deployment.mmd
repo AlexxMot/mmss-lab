@@ -1,27 +1,30 @@
 graph LR
-    subgraph n1["Вузол входу (периферійний пристрій)<br/>одноплатний ПК: 4 ядра ARM, 4 ГБ, SSD 64 ГБ"]
-        d1["Конвеєр відео + модель ONNX<br/>1 потік виведення"]
-        d2["Mosquitto (edge-broker)"]
-        d3["gateway.py + буфер SQLite"]
-        d4["Кільцевий запис відео 24 год"]
+    subgraph n1["Вузол входу (периферійний пристрій)<br/>4 ядра, 4 ГБ, SSD 64 ГБ"]
+        d1["pipeline.py + модель ONNX float32<br/>1 потік виведення (ADR-0007)"]
+        d2["edge-broker: Mosquitto<br/>0,5 CPU, 128 МБ"]
+        d3["gateway.py + outbox.db<br/>0,25 CPU, 128 МБ"]
+        d4["Пакувальник HLS<br/>кільцевий запис 24 год"]
     end
 
-    subgraph n2["Сервер корпусу<br/>8 ядер, 16 ГБ, Docker"]
-        s1["Mosquitto (cloud-broker)"]
-        s2["collector.py + SQLite"]
-        s3["Вебсервер: API, HLS, панель"]
+    subgraph n2["Сервер корпусу (Docker)<br/>8 ядер, 16 ГБ"]
+        s1["cloud-broker: Mosquitto<br/>127.0.0.1:1883"]
+        s2["collector.py + telemetry.db"]
+        s3["Вебсервер: HLS, player.html, панель"]
     end
 
     subgraph n3["Клієнти"]
-        c1["Браузер адміністратора"]
+        c1["Браузер адміністратора<br/>hls.js"]
         c2["Табло біля входу"]
-        c3["Мобільний застосунок студента"]
     end
 
-    cam["IP-камера"] -->|"RTSP, Ethernet"| d1
-    sens["Датчики"] -->|"MQTT, Wi‑Fi"| d2
-    d3 -->|"MQTT QoS 1, LAN 1000 кбіт/с виділено"| s1
-    d1 -->|"HLS, LAN"| s3
+    cam["IP-камера"] -->|"RTSP"| d1
+    sens["Датчики"] -->|"MQTT QoS 0"| d2
+    d1 -->|"кількість людей"| d2
+    d2 --> d3
+    d1 --> d4
+    d3 -->|"MQTT QoS 1, ланка 1000 кбіт/с"| s1
+    s1 --> s2
+    d4 -->|"HLS"| s3
+    s2 --> s3
     s3 -->|"HTTPS"| c1
     s3 -->|"HTTPS"| c2
-    s3 -->|"HTTPS"| c3
